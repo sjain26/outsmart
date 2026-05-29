@@ -33,7 +33,7 @@
     "target": [
       { "target": "nsis", "arch": ["x64"] }
     ],
-    "requestedExecutionLevel": "asUser"
+    "requestedExecutionLevel": "asInvoker"
   },
   "linux": {
     "target": [

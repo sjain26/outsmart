@@ -2,6 +2,7 @@
   "name": "ai-cracker",
   "version": "1.0.0",
   "description": "AI-powered real-time interview assistant",
+  "author": "sjain26",
   "main": "dist/electron/electron/main.js",
   "scripts": {
     "dev": "concurrently \"npm run dev:renderer\" \"npm run dev:server\" \"npm run dev:electron\"",
