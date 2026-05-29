@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Audio Capture Test</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0f0f14; color: #f0f0f0; font-family: system-ui; padding: 24px; }
+  h2 { margin-bottom: 20px; color: #a5b4fc; }
+  .card { background: #1a1a2e; border: 1px solid #2d2d45; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  .card h3 { font-size: 14px; color: #818cf8; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+  button { padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; font-size: 14px; font-weight: 600; margin-right: 8px; margin-bottom: 8px; }
+  .btn-green { background: #059669; color: white; }
+  .btn-red { background: #dc2626; color: white; }
+  .btn-blue { background: #4f46e5; color: white; }
+  .btn-gray { background: #374151; color: #9ca3af; }
+  canvas { width: 100%; height: 60px; background: #0a0a10; border-radius: 8px; display: block; margin: 10px 0; }
+  .log { background: #0a0a10; border-radius: 8px; padding: 12px; font-family: monospace; font-size: 12px; max-height: 200px; overflow-y: auto; margin-top: 10px; }
+  .log .ok  { color: #34d399; }
+  .log .err { color: #f87171; }
+  .log .info{ color: #60a5fa; }
+  .level-bar { height: 20px; background: #1f2937; border-radius: 4px; overflow: hidden; margin: 6px 0; }
+  .level-fill { height: 100%; background: linear-gradient(90deg, #10b981, #f59e0b, #ef4444); transition: width 0.1s; border-radius: 4px; }
+  .status { font-size: 12px; color: #6b7280; margin-top: 6px; }
+  audio { width: 100%; margin-top: 10px; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-left: 8px; }
+  .tag-ok { background: #064e3b; color: #34d399; }
+  .tag-fail { background: #7f1d1d; color: #fca5a5; }
+  .tag-wait { background: #1e3a5f; color: #93c5fd; }
+</style>
+</head>
+<body>
+
+<h2>🎙 Audio Capture Test — Parakeet</h2>
+
+<!-- TEST 1: Microphone -->
+<div class="card">
+  <h3>Test 1: Microphone (getUserMedia) <span id="mic-tag" class="tag tag-wait">NOT TESTED</span></h3>
+  <button class="btn-green" onclick="testMic()">▶ Test Mic</button>
+  <button class="btn-red" onclick="stopMic()">⏹ Stop</button>
+  <div class="level-bar"><div id="mic-level" class="level-fill" style="width:0%"></div></div>
+  <canvas id="mic-canvas"></canvas>
+  <div class="status" id="mic-status">Click "Test Mic" to start</div>
+  <audio id="mic-audio" controls style="display:none"></audio>
+  <div class="log" id="mic-log"></div>
+</div>
+
+<!-- TEST 2: System Audio -->
+<div class="card">
+  <h3>Test 2: System Audio — getDisplayMedia <span id="sys-tag" class="tag tag-wait">NOT TESTED</span></h3>
+  <p style="font-size:12px;color:#6b7280;margin-bottom:10px;">
+    Browser mein: popup aayega → "Share tab audio" ya "Share system audio" checkbox ZAROOR check karo<br>
+    Electron mein: auto-handled (loopback)
+  </p>
+  <button class="btn-blue" onclick="testSystem()">▶ Test System Audio</button>
+  <button class="btn-red" onclick="stopSystem()">⏹ Stop</button>
+  <div class="level-bar"><div id="sys-level" class="level-fill" style="width:0%"></div></div>
+  <canvas id="sys-canvas"></canvas>
+  <div class="status" id="sys-status">Click "Test System Audio" to start</div>
+  <audio id="sys-audio" controls style="display:none"></audio>
+  <div class="log" id="sys-log"></div>
+</div>
+
+<!-- TEST 3: Record + Playback -->
+<div class="card">
+  <h3>Test 3: 5 Second Record → Playback</h3>
+  <button class="btn-blue" onclick="recordTest('mic')">🎙 Record Mic (5s)</button>
+  <button class="btn-blue" onclick="recordTest('system')">🖥 Record System (5s)</button>
+  <div class="status" id="rec-status">Pick source above to record 5 seconds</div>
+  <audio id="rec-audio" controls style="display:none"></audio>
+  <div class="log" id="rec-log"></div>
+</div>
+
+<script>
+let micStream, sysStream
+let micCtx, sysCtx, micAnalyser, sysAnalyser
+let micRaf, sysRaf
+
+function log(id, msg, type='info') {
+  const el = document.getElementById(id)
+  const line = document.createElement('div')
+  line.className = type
+  line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`
+  el.appendChild(line)
+  el.scrollTop = el.scrollHeight
+}
+
+function setTag(id, text, type) {
+  const el = document.getElementById(id)
+  el.textContent = text
+  el.className = `tag tag-${type}`
+}
+
+function drawWaveform(canvasId, analyser, rafRef) {
+  const canvas = document.getElementById(canvasId)
+  const ctx = canvas.getContext('2d')
+  canvas.width = canvas.offsetWidth
+  canvas.height = 60
+
+  const data = new Uint8Array(analyser.frequencyBinCount)
+  let t = 0
+
+  const draw = () => {
+    rafRef.current = requestAnimationFrame(draw)
+    analyser.getByteFrequencyData(data)
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+
+    // Draw bars
+    const bw = canvas.width / data.length * 2
+    let sum = 0
+    for (let i = 0; i < data.length; i++) {
+      const h = (data[i] / 255) * canvas.height
+      sum += data[i]
+      const hue = 200 + (i / data.length) * 80
+      ctx.fillStyle = `hsla(${hue},80%,60%,0.85)`
+      ctx.fillRect(i * bw, canvas.height - h, bw - 1, h)
+    }
+
+    // Update level bar
+    const avg = sum / data.length
+    const pct = Math.min(100, (avg / 255) * 100 * 3)
+    const levelId = canvasId.replace('-canvas', '-level')
+    const levelEl = document.getElementById(levelId)
+    if (levelEl) levelEl.style.width = pct + '%'
+
+    t += 0.05
+  }
+  draw()
+  return { stop: () => cancelAnimationFrame(rafRef.current) }
+}
+
+// ── TEST 1: Mic ───────────────────────────────────────────────────────────────
+async function testMic() {
+  try {
+    log('mic-log', 'getUserMedia({ audio: true }) calling...', 'info')
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true }
+    })
+    log('mic-log', `✓ Mic stream got — tracks: ${micStream.getAudioTracks().length}`, 'ok')
+    log('mic-log', `  Track label: "${micStream.getAudioTracks()[0]?.label}"`, 'ok')
+    document.getElementById('mic-status').textContent = '✅ Mic capturing — bol ke dekho level move karega'
+    setTag('mic-tag', 'WORKING ✓', 'ok')
+
+    micCtx = new AudioContext()
+    const src = micCtx.createMediaStreamSource(micStream)
+    micAnalyser = micCtx.createAnalyser()
+    micAnalyser.fftSize = 256
+    src.connect(micAnalyser)
+    micRaf = {}
+    drawWaveform('mic-canvas', micAnalyser, micRaf)
+  } catch(e) {
+    log('mic-log', `✗ Error: ${e.name} — ${e.message}`, 'err')
+    setTag('mic-tag', 'FAILED ✗', 'fail')
+    document.getElementById('mic-status').textContent = '❌ ' + e.message
+  }
+}
+
+function stopMic() {
+  micStream?.getTracks().forEach(t => t.stop())
+  micCtx?.close()
+  cancelAnimationFrame(micRaf?.current)
+  document.getElementById('mic-status').textContent = 'Stopped'
+  const ctx = document.getElementById('mic-canvas').getContext('2d')
+  ctx.clearRect(0,0,9999,9999)
+}
+
+// ── TEST 2: System Audio ───────────────────────────────────────────────────────
+async function testSystem() {
+  try {
+    log('sys-log', 'getDisplayMedia({ audio: true, video: true }) calling...', 'info')
+    log('sys-log', '→ Browser: popup mein "Share audio" checkbox click karo!', 'info')
+
+    sysStream = await navigator.mediaDevices.getDisplayMedia({
+      audio: true,
+      video: { width: { max: 1 }, height: { max: 1 } }
+    })
+
+    const audioTracks = sysStream.getAudioTracks()
+    const videoTracks = sysStream.getVideoTracks()
+
+    log('sys-log', `✓ Stream got — audio tracks: ${audioTracks.length}, video: ${videoTracks.length}`, 'ok')
+
+    // Stop video tracks — we don't need them
+    videoTracks.forEach(t => { t.stop(); log('sys-log', `  Video track stopped: ${t.label}`, 'info') })
+
+    if (audioTracks.length === 0) {
+      log('sys-log', '✗ NO AUDIO TRACKS! Browser mein "Share audio" checkbox check karo', 'err')
+      setTag('sys-tag', 'NO AUDIO ✗', 'fail')
+      document.getElementById('sys-status').textContent = '❌ Audio track nahi mili — Share Audio checkbox check nahi kiya?'
+      return
+    }
+
+    log('sys-log', `  Audio track label: "${audioTracks[0].label}"`, 'ok')
+    log('sys-log', `  Settings: ${JSON.stringify(audioTracks[0].getSettings())}`, 'info')
+    setTag('sys-tag', 'WORKING ✓', 'ok')
+    document.getElementById('sys-status').textContent = '✅ System audio capturing — kuch play karo, level move karega'
+
+    sysCtx = new AudioContext()
+    const src = sysCtx.createMediaStreamSource(new MediaStream(audioTracks))
+    sysAnalyser = sysCtx.createAnalyser()
+    sysAnalyser.fftSize = 256
+    src.connect(sysAnalyser)
+    sysRaf = {}
+    drawWaveform('sys-canvas', sysAnalyser, sysRaf)
+
+  } catch(e) {
+    log('sys-log', `✗ Error: ${e.name} — ${e.message}`, 'err')
+    setTag('sys-tag', 'FAILED ✗', 'fail')
+    document.getElementById('sys-status').textContent = '❌ ' + e.message
+    if (e.name === 'NotAllowedError') {
+      log('sys-log', '→ Fix: Permission deny hua. Browser settings mein allow karo.', 'err')
+    }
+  }
+}
+
+function stopSystem() {
+  sysStream?.getTracks().forEach(t => t.stop())
+  sysCtx?.close()
+  cancelAnimationFrame(sysRaf?.current)
+  document.getElementById('sys-status').textContent = 'Stopped'
+  const ctx = document.getElementById('sys-canvas').getContext('2d')
+  ctx.clearRect(0,0,9999,9999)
+}
+
+// ── TEST 3: Record 5s + Playback ──────────────────────────────────────────────
+async function recordTest(mode) {
+  const logEl = 'rec-log'
+  const statusEl = document.getElementById('rec-status')
+  const audioEl = document.getElementById('rec-audio')
+
+  try {
+    let stream
+    if (mode === 'mic') {
+      log(logEl, 'Mic se 5 second record ho raha hai...', 'info')
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    } else {
+      log(logEl, 'System audio 5 second record ho raha hai...', 'info')
+      stream = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: true })
+      stream.getVideoTracks().forEach(t => t.stop())
+      if (!stream.getAudioTracks().length) throw new Error('No audio track — Share Audio checkbox check karo')
+      stream = new MediaStream(stream.getAudioTracks())
+    }
+
+    const mime = ['audio/webm;codecs=opus','audio/webm','audio/ogg'].find(m => MediaRecorder.isTypeSupported(m)) || 'audio/webm'
+    log(logEl, `Recording format: ${mime}`, 'info')
+
+    const recorder = new MediaRecorder(stream, { mimeType: mime })
+    const chunks = []
+    recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data) }
+
+    recorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop())
+      const blob = new Blob(chunks, { type: mime })
+      const url = URL.createObjectURL(blob)
+      audioEl.src = url
+      audioEl.style.display = 'block'
+      log(logEl, `✓ Recorded ${(blob.size/1024).toFixed(1)}KB — ab neeche play karo`, 'ok')
+      statusEl.textContent = '✅ Recording ready — play karo'
+    }
+
+    recorder.start()
+    statusEl.textContent = '🔴 Recording 5 seconds...'
+
+    for (let i = 5; i >= 1; i--) {
+      await new Promise(r => setTimeout(r, 1000))
+      statusEl.textContent = `🔴 Recording... ${i-1}s`
+    }
+
+    recorder.stop()
+    log(logEl, 'Recording stopped', 'info')
+
+  } catch(e) {
+    log(logEl, `✗ ${e.name}: ${e.message}`, 'err')
+    statusEl.textContent = '❌ ' + e.message
+  }
+}
+</script>
+</body>
+</html>
