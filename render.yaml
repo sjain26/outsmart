@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: ai-cracker-backend
+    runtime: node
+    buildCommand: npm run build:server
+    startCommand: node dist/server/index.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: GROQ_API_KEY
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: ENCRYPTION_SALT
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: "*"
+      - key: DB_DIR
+        value: ./data

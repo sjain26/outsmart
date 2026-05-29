@@ -1,1 +1,1 @@
-web: npm run build:server && npm start
+web: node dist/server/index.js
