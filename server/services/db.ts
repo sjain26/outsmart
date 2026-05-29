@@ -2,7 +2,6 @@ import { Database } from 'node-sqlite3-wasm'
 import path from 'path'
 import fs from 'fs'
 import crypto from 'crypto'
-import { machineIdSync } from 'node-machine-id'
 import type { UserProfile, Session, QAPair, AIModel, Language, OverlayPosition } from '../../shared/types'
 
 // ─── Database setup ───────────────────────────────────────────────────────────
@@ -80,9 +79,9 @@ if (!existingKeys) {
 // ─── Encryption ───────────────────────────────────────────────────────────────
 
 function deriveKey(): Buffer {
-  const machineId = machineIdSync(true)
-  const salt = process.env.ENCRYPTION_SALT || 'interview-copilot-salt-32chars!!'
-  return crypto.scryptSync(machineId, salt, 32)
+  const secret = process.env.SECRET_KEY || 'ai-cracker-default-secret-key-32'
+  const salt = process.env.ENCRYPTION_SALT || 'ai-cracker-salt-32chars-here!!!!'
+  return crypto.scryptSync(secret, salt, 32)
 }
 
 function encrypt(text: string): string {

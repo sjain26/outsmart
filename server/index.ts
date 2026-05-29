@@ -17,15 +17,19 @@ import type { ContextData, Language } from '../shared/types'
 const app = express()
 const server = http.createServer(app)
 
+const allowedOrigins = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(',')
+  : ['http://localhost:5173', 'file://']
+
 const io = new SocketServer(server, {
   cors: {
-    origin: ['http://localhost:5173', 'file://'],
+    origin: allowedOrigins.includes('*') ? true : allowedOrigins,
     methods: ['GET', 'POST'],
   },
-  maxHttpBufferSize: 50 * 1024 * 1024, // 50MB for audio blobs
+  maxHttpBufferSize: 50 * 1024 * 1024,
 })
 
-app.use(cors({ origin: ['http://localhost:5173', 'file://'] }))
+app.use(cors({ origin: allowedOrigins.includes('*') ? true : allowedOrigins }))
 app.use(express.json({ limit: '50mb' }))
 app.use(express.urlencoded({ extended: true, limit: '50mb' }))
 
@@ -231,9 +235,10 @@ function initAIClients() {
 // ─── Start server ─────────────────────────────────────────────────────────────
 
 const PORT = Number(process.env.PORT) || 3001
+const HOST = process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1'
 
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`[server] running on http://127.0.0.1:${PORT}`)
+server.listen(PORT, HOST, () => {
+  console.log(`[server] running on http://${HOST}:${PORT}`)
   initAIClients()
 })
 
