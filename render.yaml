@@ -2,7 +2,7 @@ services:
   - type: web
     name: ai-cracker-backend
     runtime: node
-    buildCommand: npm run build:server
+    buildCommand: npm install --include=dev && npm run build:server
     startCommand: node dist/server/index.js
     envVars:
       - key: NODE_ENV
