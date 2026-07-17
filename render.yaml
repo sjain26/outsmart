@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: ai-cracker-backend
+    name: aicracker-backend
     runtime: node
     buildCommand: npm install --include=dev && npm run build:server
     startCommand: node dist/server/server/index.js

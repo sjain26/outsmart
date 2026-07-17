@@ -1,9 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react'
 import { useAppStore } from '../store/useAppStore'
+import { apiFetch } from '../api'
 import ReactMarkdown from 'react-markdown'
 import type { Session } from '@shared/types'
-
-const API = 'http://localhost:3001/api'
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString('en-IN', {
@@ -25,7 +24,7 @@ export default function HistoryView() {
   const [liveQAs, setLiveQAs] = useState<Session['qaPairs']>([])
 
   const loadSessions = useCallback(() => {
-    fetch(`${API}/sessions`).then(r => r.json()).then(setSessions).catch(() => {})
+    apiFetch('/sessions').then(r => r.json()).then(setSessions).catch(() => {})
   }, [setSessions])
 
   useEffect(() => {
@@ -42,17 +41,17 @@ export default function HistoryView() {
     if (!sessionActive || !sessionId) return
     const poll = setInterval(async () => {
       try {
-        const data = await fetch(`${API}/sessions/${sessionId}`).then(r => r.json())
+        const data = await apiFetch(`/sessions/${sessionId}`).then(r => r.json())
         setLiveQAs(data.qaPairs || [])
       } catch {}
     }, 3000)
     return () => clearInterval(poll)
   }, [sessionActive, sessionId])
 
-  const loadSession = async (id: number) => {
+  const loadSession = async (id: string) => {
     setLoading(true)
     try {
-      const s = await fetch(`${API}/sessions/${id}`).then(r => r.json())
+      const s = await apiFetch(`/sessions/${id}`).then(r => r.json())
       setSelected(s)
     } finally {
       setLoading(false)

@@ -1,7 +1,6 @@
 import React, { useState, useCallback } from 'react'
 import { useAppStore } from '../store/useAppStore'
-
-const API = 'http://localhost:3001/api'
+import { apiFetch } from '../api'
 
 const LANGUAGES = [
   { code: 'en', label: 'English' },
@@ -25,14 +24,9 @@ export default function ResumeUpload() {
   const handleSave = async () => {
     setSaving(true)
     try {
-      const res = await fetch(`${API}/profile`, {
+      const res = await apiFetch('/profile', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          resumeText: resume,
-          defaultJd: jd,
-          language,
-        }),
+        body: JSON.stringify({ resumeText: resume, defaultJd: jd, language }),
       })
       const updated = await res.json()
       setProfile(updated)

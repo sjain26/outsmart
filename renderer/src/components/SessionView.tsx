@@ -2,9 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useAppStore } from '../store/useAppStore'
 import { useAudioCapture } from '../hooks/useAudioCapture'
 import { useLLMStream } from '../hooks/useLLMStream'
+import { apiFetch } from '../api'
 import ReactMarkdown from 'react-markdown'
-
-const API = 'http://localhost:3001/api'
 
 export default function SessionView() {
   const {
@@ -22,12 +21,13 @@ export default function SessionView() {
   const inputRef   = useRef<HTMLInputElement>(null)
   const answerRef  = useRef<HTMLDivElement>(null)
 
-  const [elapsed,  setElapsed]  = useState(0)
-  const [typedQ,   setTypedQ]   = useState('')
+  const [elapsed,   setElapsed]   = useState(0)
+  const [typedQ,    setTypedQ]    = useState('')
   const [audioMode, setAudioMode] = useState<'system' | 'mic'>('system')
   const [codingMode, setCodingMode] = useState(false)
   const [codingLang, setCodingLang] = useState('Python')
-  const hasGroqKey = useAppStore(s => s.hasOpenAIKey)
+  const [cid, setCid] = useState<string | null>(null)
+  const hasGroqKey = useAppStore(s => s.hasGroqKey)
 
   // ── Timer ──────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -71,19 +71,20 @@ export default function SessionView() {
 
   // ── Start / Stop ───────────────────────────────────────────────────────────
   const handleStart = async () => {
-    let cid: number | null = null
+    let newCid: string | null = null
     try {
-      const res  = await fetch(`${API}/sessions/start`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+      const res = await apiFetch('/sessions/start', {
+        method: 'POST',
         body: JSON.stringify({ jobTitle, company }),
       })
-      cid = (await res.json()).sessionId
+      newCid = (await res.json()).sessionId as string
+      setCid(newCid)
       await startCapture(audioMode)
-      setSessionActive(true, cid!)
+      setSessionActive(true, newCid)
       setElapsed(0)
       ;(window as any).electronAPI?.overlayShow()
     } catch (err: any) {
-      if (cid) fetch(`${API}/sessions/${cid}/end`, { method: 'POST' }).catch(() => {})
+      if (newCid) apiFetch(`/sessions/${newCid}/end`, { method: 'POST' }).catch(() => {})
       const m = (err.message || '').toLowerCase()
       if (!m.includes('cancel') && !m.includes('abort')) alert(`Start failed: ${err.message}`)
     }
@@ -91,7 +92,7 @@ export default function SessionView() {
 
   const handleStop = async () => {
     stopCapture()
-    if (sessionId) await fetch(`${API}/sessions/${sessionId}/end`, { method: 'POST' }).catch(() => {})
+    if (sessionId) await apiFetch(`/sessions/${sessionId}/end`, { method: 'POST' }).catch(() => {})
     setSessionActive(false)
     clearAnswer()
     setElapsed(0)
@@ -179,7 +180,7 @@ export default function SessionView() {
         <canvas ref={canvasRef} width={340} height={38} className="w-full rounded-lg bg-gray-900/40" />
       )}
 
-      {/* ── QUESTION BOX ─────────────────────────────────────────────────── */}
+      {/* Question box */}
       <div className={`rounded-xl border transition-all ${
         currentQuestion ? 'border-indigo-600/50 bg-indigo-950/40' : 'border-gray-700/50 bg-gray-900/30'
       } p-3`}>
@@ -195,7 +196,6 @@ export default function SessionView() {
           )}
         </div>
 
-        {/* Detected / typed question display */}
         {currentQuestion && (
           <p className="text-sm text-gray-200 leading-relaxed mb-2 cursor-pointer"
             onClick={() => setTypedQ(currentQuestion)}
@@ -204,7 +204,6 @@ export default function SessionView() {
           </p>
         )}
 
-        {/* Input row */}
         <div className="flex gap-2">
           <input
             ref={inputRef}
@@ -222,7 +221,7 @@ export default function SessionView() {
         </div>
       </div>
 
-      {/* ── ANSWER BOX ───────────────────────────────────────────────────── */}
+      {/* Answer box */}
       {(streamingAnswer || isGenerating) && (
         <div className="rounded-xl border border-gray-700/40 bg-gray-900/50 flex flex-col">
           <div className="flex items-center gap-2 px-3 pt-3 pb-2 border-b border-gray-800/60">
@@ -286,9 +285,7 @@ export default function SessionView() {
               <button onClick={async () => {
                 const api = (window as any).electronAPI
                 if (!api) return
-                const { sendCodingScreenshot } = await import('../hooks/useLLMStream').then(m => ({ sendCodingScreenshot: null as any }))
                 const dataUrl = await api.captureScreen()
-                // trigger via socket directly
                 const { getSocket } = await import('../hooks/useLLMStream')
                 getSocket()?.emit('coding:screenshot', {
                   screenshotBase64: dataUrl.replace(/^data:image\/\w+;base64,/, ''),

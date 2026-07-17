@@ -1,28 +1,27 @@
 import { Router } from 'express'
 import { generateAnswerOnce } from '../services/llm'
 import { getProfile, saveQAPair } from '../services/db'
+import { authenticate, type AuthRequest } from '../middleware/authenticate'
+import type { Request, Response } from 'express'
 import type { GenerateRequest } from '../../shared/types'
 
 const router = Router()
 
-// HTTP fallback endpoint (socket streaming is preferred)
-router.post('/', async (req, res) => {
+router.post('/', authenticate, async (req: Request, res: Response) => {
   try {
+    const userId = (req as AuthRequest).userId
     const { question, context, sessionId } = req.body as GenerateRequest
 
-    if (!question?.trim()) {
-      res.status(400).json({ error: 'Question is required' })
-      return
-    }
+    if (!question?.trim()) { res.status(400).json({ error: 'Question is required' }); return }
 
-    const profile = getProfile()
+    const profile = await getProfile(userId)
     const mergedContext: typeof context = {
-      resume: context?.resume ?? profile.resumeText,
-      jd: context?.jd ?? profile.defaultJd,
+      resume:   context?.resume   ?? profile.resumeText,
+      jd:       context?.jd       ?? profile.defaultJd,
       language: context?.language ?? profile.language,
-      model: context?.model ?? profile.preferredModel,
+      model:    context?.model    ?? profile.preferredModel,
       jobTitle: context?.jobTitle,
-      company: context?.company,
+      company:  context?.company,
     }
 
     const startTime = Date.now()
@@ -30,7 +29,7 @@ router.post('/', async (req, res) => {
     const latencyMs = Date.now() - startTime
 
     if (sessionId) {
-      saveQAPair({ sessionId, question, answer, modelUsed: mergedContext.model, latencyMs })
+      await saveQAPair(userId, { sessionId, question, answer, modelUsed: mergedContext.model, latencyMs })
     }
 
     res.json({ answer, latencyMs })

@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react'
 import { useAppStore } from '../store/useAppStore'
+import { apiFetch } from '../api'
 import SessionView from './SessionView'
 import ResumeUpload from './ResumeUpload'
 import HistoryView from './HistoryView'
@@ -12,21 +13,20 @@ const TABS = [
   { id: 'settings', label: 'Settings', icon: '⚙️' },
 ] as const
 
-const API = 'http://localhost:3001/api'
-
 export default function Dashboard() {
-  const { activeTab, setActiveTab, setProfile, setApiKeyStatus, sessionActive, micActive } = useAppStore()
+  const {
+    activeTab, setActiveTab,
+    setProfile, setApiKeyStatus,
+    sessionActive, micActive,
+    currentUser, logoutUser,
+  } = useAppStore()
 
-  // Load profile on mount
+  // Load profile + key status on mount
   useEffect(() => {
-    fetch(`${API}/profile`)
+    apiFetch('/profile').then(r => r.json()).then(setProfile).catch(() => {})
+    apiFetch('/keys')
       .then(r => r.json())
-      .then(setProfile)
-      .catch(() => {})
-
-    fetch(`${API}/keys`)
-      .then(r => r.json())
-      .then(d => setApiKeyStatus(d.hasGroq ?? d.hasOpenAI, d.hasAnthropic))
+      .then(d => setApiKeyStatus(!!d.hasGroq, !!d.hasOpenAI, !!d.hasAnthropic))
       .catch(() => {})
   }, [])
 
@@ -38,11 +38,9 @@ export default function Dashboard() {
     api.on('mic:status', (_e: any, { active }: { active: boolean }) => {
       useAppStore.getState().setMicActive(active)
     })
-
     api.on('meeting:detected', () => {
       useAppStore.getState().setActiveTab('session')
     })
-
     api.on('app:ready', () => {
       console.log('[app] Electron ready')
     })
@@ -54,10 +52,12 @@ export default function Dashboard() {
       <header className="flex items-center justify-between px-4 py-3 border-b border-gray-800 bg-gray-950/80 backdrop-blur shrink-0">
         <div className="flex items-center gap-2">
           <div className="w-6 h-6 rounded bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-xs font-bold">
-            P
+            A
           </div>
-          <span className="text-sm font-semibold text-gray-200">Parakeet</span>
-          <span className="text-xs text-gray-600">Interview Copilot</span>
+          <span className="text-sm font-semibold text-gray-200">AIcracker</span>
+          {currentUser && (
+            <span className="text-xs text-gray-600 hidden sm:inline">{currentUser.name}</span>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -74,14 +74,21 @@ export default function Dashboard() {
               Active
             </div>
           )}
+          <button
+            onClick={logoutUser}
+            className="text-xs text-gray-600 hover:text-gray-400 px-2 py-1 rounded hover:bg-gray-800 transition-colors"
+            title="Logout"
+          >
+            ↩ Logout
+          </button>
         </div>
       </header>
 
       {/* Tab content */}
       <main className="flex-1 overflow-y-auto">
-        {activeTab === 'session' && <SessionView />}
-        {activeTab === 'profile' && <ResumeUpload />}
-        {activeTab === 'history' && <HistoryView />}
+        {activeTab === 'session'  && <SessionView />}
+        {activeTab === 'profile'  && <ResumeUpload />}
+        {activeTab === 'history'  && <HistoryView />}
         {activeTab === 'settings' && <Settings />}
       </main>
 

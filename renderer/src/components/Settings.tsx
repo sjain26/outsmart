@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useAppStore } from '../store/useAppStore'
+import { apiFetch } from '../api'
 import type { AIModel, OverlayPosition, AppTheme } from '@shared/types'
-
-const API = 'http://localhost:3001/api'
 
 export default function Settings() {
   const {
@@ -11,19 +10,26 @@ export default function Settings() {
     overlayOpacity, setOverlayOpacity,
     theme, setTheme,
     setApiKeyStatus,
+    hasOpenAIKey, hasAnthropicKey,
   } = useAppStore()
 
   const [groqKey, setGroqKey] = useState('')
-  const [keyStatus, setKeyStatus] = useState({ groqKeyMasked: '', hasGroq: false })
+  const [openaiKey, setOpenaiKey] = useState('')
+  const [anthropicKey, setAnthropicKey] = useState('')
+  const [keyStatus, setKeyStatus] = useState({
+    groqKeyMasked: '', hasGroq: false,
+    openaiKeyMasked: '', hasOpenAI: false,
+    anthropicKeyMasked: '', hasAnthropic: false,
+  })
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
-    fetch(`${API}/keys`)
+    apiFetch('/keys')
       .then(r => r.json())
       .then(data => {
         setKeyStatus(data)
-        setApiKeyStatus(data.hasGroq, false)
+        setApiKeyStatus(!!data.hasGroq, !!data.hasOpenAI, !!data.hasAnthropic)
       })
       .catch(() => {})
   }, [])
@@ -31,19 +37,23 @@ export default function Settings() {
   const handleSaveKeys = async () => {
     setSaving(true)
     try {
-      await fetch(`${API}/keys`, {
+      const body: Record<string, string> = {}
+      if (groqKey)     body.groqKey = groqKey
+      if (openaiKey)   body.openaiKey = openaiKey
+      if (anthropicKey) body.anthropicKey = anthropicKey
+
+      await apiFetch('/keys', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ groqKey }),
+        body: JSON.stringify(body),
       })
-      const data = await fetch(`${API}/keys`).then(r => r.json())
+      const data = await apiFetch('/keys').then(r => r.json())
       setKeyStatus(data)
-      setApiKeyStatus(data.hasGroq, false)
-      setGroqKey('')
+      setApiKeyStatus(!!data.hasGroq, !!data.hasOpenAI, !!data.hasAnthropic)
+      setGroqKey(''); setOpenaiKey(''); setAnthropicKey('')
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
     } catch (err: any) {
-      alert('Failed to save key: ' + err.message)
+      alert('Failed to save keys: ' + err.message)
     } finally {
       setSaving(false)
     }
@@ -52,14 +62,9 @@ export default function Settings() {
   const handleSavePrefs = async () => {
     setSaving(true)
     try {
-      await fetch(`${API}/profile`, {
+      await apiFetch('/profile', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          preferredModel: model,
-          overlayPosition,
-          overlayOpacity,
-        }),
+        body: JSON.stringify({ preferredModel: model, overlayPosition, overlayOpacity }),
       })
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
@@ -79,9 +84,11 @@ export default function Settings() {
         </h3>
 
         <div className="space-y-3">
+          {/* Groq — default/required */}
           <div>
             <label className="text-xs text-gray-400 block mb-1">
               Groq API Key
+              <span className="ml-1 text-gray-600">(default — required)</span>
               {keyStatus.hasGroq && (
                 <span className="ml-2 text-emerald-500">✓ {keyStatus.groqKeyMasked}</span>
               )}
@@ -99,8 +106,56 @@ export default function Settings() {
             </p>
           </div>
 
-          <button onClick={handleSaveKeys} disabled={saving || !groqKey} className="btn btn-primary w-full text-sm">
-            {saving ? 'Saving…' : 'Save Groq Key'}
+          {/* OpenAI — optional */}
+          <div>
+            <label className="text-xs text-gray-400 block mb-1">
+              OpenAI API Key
+              <span className="ml-1 text-gray-600">(optional — GPT-4o + Vision)</span>
+              {keyStatus.hasOpenAI && (
+                <span className="ml-2 text-emerald-500">✓ {keyStatus.openaiKeyMasked}</span>
+              )}
+            </label>
+            <input
+              type="password"
+              value={openaiKey}
+              onChange={e => setOpenaiKey(e.target.value)}
+              placeholder="sk-..."
+              className="input w-full text-sm font-mono"
+              autoComplete="off"
+            />
+            <p className="text-xs text-gray-600 mt-1">
+              <span className="text-indigo-400">platform.openai.com</span> · Coding mode ke liye bhi kaam aata hai
+            </p>
+          </div>
+
+          {/* Anthropic — optional */}
+          <div>
+            <label className="text-xs text-gray-400 block mb-1">
+              Anthropic API Key
+              <span className="ml-1 text-gray-600">(optional — Claude Sonnet)</span>
+              {keyStatus.hasAnthropic && (
+                <span className="ml-2 text-emerald-500">✓ {keyStatus.anthropicKeyMasked}</span>
+              )}
+            </label>
+            <input
+              type="password"
+              value={anthropicKey}
+              onChange={e => setAnthropicKey(e.target.value)}
+              placeholder="sk-ant-..."
+              className="input w-full text-sm font-mono"
+              autoComplete="off"
+            />
+            <p className="text-xs text-gray-600 mt-1">
+              <span className="text-indigo-400">console.anthropic.com</span>
+            </p>
+          </div>
+
+          <button
+            onClick={handleSaveKeys}
+            disabled={saving || (!groqKey && !openaiKey && !anthropicKey)}
+            className="btn btn-primary w-full text-sm"
+          >
+            {saving ? 'Saving…' : 'Save Keys'}
           </button>
         </div>
       </section>
@@ -124,10 +179,12 @@ export default function Settings() {
               }`}
             >
               <div className="text-sm font-medium">
-                {m === 'gpt4o' ? 'Llama 3.1 8B' : 'Llama 3.3 70B'}
+                {m === 'gpt4o' ? 'GPT-4o' : 'Claude Sonnet'}
               </div>
               <div className="text-xs mt-0.5 text-gray-500">
-                {m === 'gpt4o' ? 'Groq · Fastest (free)' : 'Groq · Smarter answers'}
+                {m === 'gpt4o'
+                  ? (hasOpenAIKey ? 'OpenAI · Best quality' : 'Groq Llama 3.1 · fallback')
+                  : (hasAnthropicKey ? 'Anthropic · Thoughtful' : 'Groq Llama 3.3 · fallback')}
               </div>
             </button>
           ))}

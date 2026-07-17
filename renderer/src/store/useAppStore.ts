@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AIModel, Language, OverlayPosition, AppTheme, Session, UserProfile } from '@shared/types'
+import type { AIModel, Language, OverlayPosition, AppTheme, Session, UserProfile, AuthUser } from '@shared/types'
 
 interface TranscriptEntry {
   id: string
@@ -9,9 +9,14 @@ interface TranscriptEntry {
 }
 
 interface AppState {
+  // ── Auth ───────────────────────────────────────────────────────────────────
+  isAuthenticated: boolean
+  authToken: string | null
+  currentUser: AuthUser | null
+
   // ── Session ────────────────────────────────────────────────────────────────
   sessionActive: boolean
-  sessionId: number | null
+  sessionId: string | null
   sessionStartTime: number | null
   jobTitle: string
   company: string
@@ -37,6 +42,7 @@ interface AppState {
   overlayOpacity: number
   theme: AppTheme
   language: Language
+  hasGroqKey: boolean
   hasOpenAIKey: boolean
   hasAnthropicKey: boolean
 
@@ -45,7 +51,9 @@ interface AppState {
   activeTab: 'session' | 'profile' | 'history' | 'settings'
 
   // ── Actions ───────────────────────────────────────────────────────────────
-  setSessionActive: (active: boolean, id?: number) => void
+  loginUser: (token: string, user: AuthUser) => void
+  logoutUser: () => void
+  setSessionActive: (active: boolean, id?: string) => void
   setMicActive: (active: boolean) => void
   setIsTranscribing: (v: boolean) => void
   addTranscript: (entry: TranscriptEntry) => void
@@ -60,7 +68,7 @@ interface AppState {
   setOverlayOpacity: (o: number) => void
   setTheme: (t: AppTheme) => void
   setLanguage: (l: Language) => void
-  setApiKeyStatus: (openai: boolean, anthropic: boolean) => void
+  setApiKeyStatus: (groq: boolean, openai: boolean, anthropic: boolean) => void
   setSessions: (sessions: Session[]) => void
   setActiveTab: (tab: AppState['activeTab']) => void
   setJobTitle: (t: string) => void
@@ -71,6 +79,10 @@ interface AppState {
 
 export const useAppStore = create<AppState>((set) => ({
   // ── Initial state ──────────────────────────────────────────────────────────
+  isAuthenticated: false,
+  authToken: null,
+  currentUser: null,
+
   sessionActive: false,
   sessionId: null,
   sessionStartTime: null,
@@ -94,6 +106,7 @@ export const useAppStore = create<AppState>((set) => ({
   overlayOpacity: 0.85,
   theme: 'dark',
   language: 'en',
+  hasGroqKey: false,
   hasOpenAIKey: false,
   hasAnthropicKey: false,
 
@@ -101,6 +114,20 @@ export const useAppStore = create<AppState>((set) => ({
   activeTab: 'session',
 
   // ── Actions ────────────────────────────────────────────────────────────────
+  loginUser: (token, user) => {
+    localStorage.setItem('auth_token', token)
+    set({ isAuthenticated: true, authToken: token, currentUser: user })
+  },
+
+  logoutUser: () => {
+    localStorage.removeItem('auth_token')
+    set({
+      isAuthenticated: false, authToken: null, currentUser: null,
+      profile: null, sessions: [], sessionActive: false, sessionId: null,
+      transcriptLog: [], streamingAnswer: '', hasGroqKey: false, hasOpenAIKey: false, hasAnthropicKey: false,
+    })
+  },
+
   setSessionActive: (active, id) => set({
     sessionActive: active,
     sessionId: id ?? null,
@@ -144,7 +171,7 @@ export const useAppStore = create<AppState>((set) => ({
   setOverlayOpacity: (o) => set({ overlayOpacity: o }),
   setTheme: (t) => set({ theme: t }),
   setLanguage: (l) => set({ language: l }),
-  setApiKeyStatus: (openai, anthropic) => set({ hasOpenAIKey: openai, hasAnthropicKey: anthropic }),
+  setApiKeyStatus: (groq, openai, anthropic) => set({ hasGroqKey: groq, hasOpenAIKey: openai, hasAnthropicKey: anthropic }),
   setSessions: (sessions) => set({ sessions }),
   setActiveTab: (tab) => set({ activeTab: tab }),
   setJobTitle: (t) => set({ jobTitle: t }),

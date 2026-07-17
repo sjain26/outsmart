@@ -38,7 +38,10 @@ export default function OverlayPanel() {
   const hasContent = streamingAnswer || isGenerating || currentQuestion
   if (!visible || !hasContent) return null
 
-  const modelLabel = model === 'gpt4o' ? 'Llama 3.1 · Groq' : 'Llama 3.3 · Groq'
+  const { hasOpenAIKey, hasAnthropicKey } = useAppStore()
+  const modelLabel = model === 'gpt4o'
+    ? (hasOpenAIKey ? 'GPT-4o · OpenAI' : 'Llama 3.1 · Groq')
+    : (hasAnthropicKey ? 'Claude · Anthropic' : 'Llama 3.3 · Groq')
 
   return (
     <div

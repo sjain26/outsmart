@@ -24,8 +24,8 @@ export interface TranscriptResult {
 }
 
 export interface QAPair {
-  id?: number
-  sessionId: number
+  id?: string
+  sessionId: string
   question: string
   answer: string
   modelUsed: AIModel
@@ -36,7 +36,7 @@ export interface QAPair {
 // ─── Session ──────────────────────────────────────────────────────────────────
 
 export interface Session {
-  id: number
+  id: string
   startedAt: string
   endedAt?: string
   jobTitle?: string
@@ -45,10 +45,26 @@ export interface Session {
   qaPairs?: QAPair[]
 }
 
+// ─── Auth ─────────────────────────────────────────────────────────────────────
+
+export interface AuthUser {
+  id: string
+  name: string
+  email: string
+  createdAt: string
+}
+
+export interface AuthResponse {
+  token: string
+  user: AuthUser
+}
+
 // ─── User Profile ─────────────────────────────────────────────────────────────
 
 export interface UserProfile {
-  id: number
+  id: string
+  name: string
+  email: string
   resumeText: string
   defaultJd: string
   preferredModel: AIModel
@@ -97,22 +113,22 @@ export interface TranscriptionResultEvent {
 
 export interface LLMChunkEvent {
   token: string
-  sessionId?: number
+  sessionId?: string
 }
 
 export interface LLMDoneEvent {
   fullAnswer: string
   latencyMs: number
-  sessionId?: number
+  sessionId?: string
 }
 
 export interface SessionStartEvent {
-  sessionId: number
+  sessionId: string
   startedAt: string
 }
 
 export interface SessionEndEvent {
-  sessionId: number
+  sessionId: string
   endedAt: string
   durationSeconds: number
 }
@@ -143,13 +159,13 @@ export const IPC = {
 
 export interface TranscribeRequest {
   language?: Language
-  sessionId?: number
+  sessionId?: string
 }
 
 export interface GenerateRequest {
   question: string
   context: ContextData
-  sessionId?: number
+  sessionId?: string
 }
 
 export interface GenerateResponse {
@@ -161,7 +177,7 @@ export interface CodingAnalysisRequest {
   screenshotBase64: string
   language: string
   context: ContextData
-  sessionId?: number
+  sessionId?: string
 }
 
 export interface ApiKeysRequest {

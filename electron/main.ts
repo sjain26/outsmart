@@ -52,7 +52,7 @@ function createMainWindow(): BrowserWindow {
     height: 640,
     minWidth: 360,
     minHeight: 500,
-    title: 'Interview Copilot',
+    title: 'AIcracker',
     backgroundColor: '#0f0f14',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -82,6 +82,32 @@ function createMainWindow(): BrowserWindow {
       callback(allowed.includes(permission))
     }
   )
+
+  // Allow Firebase Google sign-in popup (window.open → Google consent screen).
+  // Google blocks OAuth from Electron's default user-agent ("disallowed_useragent"),
+  // so open the popup with a stock Chrome UA.
+  const CHROME_UA =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
+    '(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.includes('accounts.google.com') || url.includes('firebaseapp.com/__/auth')) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 500,
+          height: 640,
+          autoHideMenuBar: true,
+          webPreferences: { nodeIntegration: false, contextIsolation: true },
+        },
+      }
+    }
+    return { action: 'allow' }
+  })
+
+  mainWindow.webContents.on('did-create-window', (child) => {
+    child.webContents.setUserAgent(CHROME_UA)
+  })
 
   mainWindow.on('closed', () => {
     mainWindow = null

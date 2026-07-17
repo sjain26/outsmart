@@ -1,29 +1,37 @@
-import { useEffect, useRef, useCallback, createContext, useContext } from 'react'
+import { useEffect, useRef, useCallback } from 'react'
 import { io, Socket } from 'socket.io-client'
 import { useAppStore } from '../store/useAppStore'
 
 const SERVER_URL = 'http://localhost:3001'
 
-// ─── Socket context (shared singleton) ───────────────────────────────────────
+// ─── Socket singleton — created with auth token, recreated on login ───────────
 
 let sharedSocket: Socket | null = null
 
-export function getSocket(): Socket {
-  if (!sharedSocket) {
-    sharedSocket = io(SERVER_URL, {
-      transports: ['websocket'],
-      reconnection: true,
-      reconnectionAttempts: 10,
-      reconnectionDelay: 1000,
-    })
-  }
+export function getSocket(): Socket | null {
   return sharedSocket
 }
 
-export function useSocket(): Socket | null {
-  const socketRef = useRef<Socket | null>(null)
-  if (!socketRef.current) socketRef.current = getSocket()
-  return socketRef.current
+export function initSocket(token: string): Socket {
+  if (sharedSocket) {
+    sharedSocket.disconnect()
+    sharedSocket = null
+  }
+  sharedSocket = io(SERVER_URL, {
+    transports: ['websocket'],
+    reconnection: true,
+    reconnectionAttempts: 10,
+    reconnectionDelay: 1000,
+    auth: { token },
+  })
+  return sharedSocket
+}
+
+export function disconnectSocket() {
+  if (sharedSocket) {
+    sharedSocket.disconnect()
+    sharedSocket = null
+  }
 }
 
 // ─── LLM stream hook ──────────────────────────────────────────────────────────
@@ -35,10 +43,12 @@ export function useLLMStream() {
     finishStreaming,
     addTranscript,
     setCurrentQuestion,
+    authToken,
   } = useAppStore()
 
   useEffect(() => {
-    const socket = getSocket()
+    if (!authToken) return
+    const socket = initSocket(authToken)
 
     socket.on('connect', () => console.log('[socket] connected'))
     socket.on('disconnect', (reason) => console.warn('[socket] disconnected:', reason))
@@ -77,11 +87,11 @@ export function useLLMStream() {
       socket.off('llm:stream-done')
       socket.off('error')
     }
-  }, [startStreaming, appendStreamToken, finishStreaming, addTranscript, setCurrentQuestion])
+  }, [authToken, startStreaming, appendStreamToken, finishStreaming, addTranscript, setCurrentQuestion])
 
-  const sendQuestion = useCallback((question: string, sessionId?: number) => {
+  const sendQuestion = useCallback((question: string, sessionId?: string) => {
     const socket = getSocket()
-    if (!socket.connected) {
+    if (!socket?.connected) {
       console.warn('[socket] not connected, cannot send question')
       return
     }
@@ -89,9 +99,9 @@ export function useLLMStream() {
     socket.emit('question:text', { question, sessionId })
   }, [startStreaming])
 
-  const sendCodingScreenshot = useCallback((screenshotBase64: string, language: string, sessionId?: number) => {
+  const sendCodingScreenshot = useCallback((screenshotBase64: string, language: string, sessionId?: string) => {
     const socket = getSocket()
-    if (!socket.connected) return
+    if (!socket?.connected) return
     startStreaming()
     socket.emit('coding:screenshot', { screenshotBase64, language, sessionId })
   }, [startStreaming])
