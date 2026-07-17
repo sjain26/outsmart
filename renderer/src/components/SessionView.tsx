@@ -121,7 +121,7 @@ export default function SessionView() {
         <div className="rounded-lg bg-amber-950/50 border border-amber-700/40 p-3 flex gap-2 items-start text-xs">
           <span>⚠️</span>
           <span className="text-amber-300">
-            Groq key nahi —{' '}
+            No Groq key —{' '}
             <button className="underline" onClick={() => useAppStore.getState().setActiveTab('settings')}>Settings</button>
             {' '}mein dalo
           </span>
@@ -140,8 +140,8 @@ export default function SessionView() {
       {!sessionActive && (
         <div className="grid grid-cols-2 gap-2">
           {([
-            ['system', '🖥', 'System Audio', 'Zoom/Meet speakers se'],
-            ['mic',    '🎙', 'Microphone',   'Direct mic se'],
+            ['system', '🖥', 'System Audio', 'From Zoom/Meet speakers'],
+            ['mic',    '🎙', 'Microphone',   'From your mic'],
           ] as const).map(([m, icon, label, sub]) => (
             <button key={m} onClick={() => setAudioMode(m)}
               className={`rounded-xl border p-3 text-left transition-all ${
@@ -208,7 +208,7 @@ export default function SessionView() {
           <input
             ref={inputRef}
             className="input flex-1 text-sm"
-            placeholder={sessionActive ? 'Ya seedha type karo…' : 'Interview shuru karo ya seedha type karo'}
+            placeholder={sessionActive ? 'Or just type…' : 'Start an interview or just type'}
             value={typedQ}
             onChange={e => setTypedQ(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleSend()}

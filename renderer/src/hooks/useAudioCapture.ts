@@ -177,7 +177,7 @@ export function useAudioCapture() {
 
         if (!audioTracks.length) {
           stream.getTracks().forEach(t => t.stop())
-          throw new Error('System audio track nahi mili. Windows mein "Stereo Mix" enable karo ya headphones use karo.')
+          throw new Error('No system audio track found. Enable "Stereo Mix" in Windows or use headphones.')
         }
 
         console.log(`[audio] audio track: "${audioTracks[0].label}"`)
@@ -198,7 +198,7 @@ export function useAudioCapture() {
         })
         raw.getVideoTracks().forEach(t => t.stop())
         const audioTracks = raw.getAudioTracks()
-        if (!audioTracks.length) throw new Error('"Share system audio" checkbox check karo screen picker mein')
+        if (!audioTracks.length) throw new Error('Check the "Share system audio" checkbox in the screen picker')
         stream = new MediaStream(audioTracks)
         console.log(`[audio] system audio track: "${audioTracks[0].label}"`)
       }

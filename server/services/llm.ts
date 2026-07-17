@@ -202,7 +202,7 @@ export async function analyzeCodeQuestion(
 
   // Groq fallback — no vision, ask user to describe the problem
   return streamGroq(
-    `${buildCodingPrompt(language)}\n\n[Screenshot capture hua lekin vision available nahi — user se problem text paste karwao]`,
+    `${buildCodingPrompt(language)}\n\n[Screenshot captured but vision is unavailable — ask the user to paste the problem text]`,
     { ...context, model: 'gpt4o' },
     socket,
     sessionId,

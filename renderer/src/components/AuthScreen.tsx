@@ -33,13 +33,13 @@ export default function AuthScreen() {
 
       const data = await res.json()
       if (!res.ok) {
-        setError(data.error || 'Kuch galat hua, dobara try karo')
+        setError(data.error || 'Something went wrong. Please try again.')
         return
       }
 
       loginUser(data.token, data.user)
     } catch {
-      setError('Server se connect nahi ho pa raha. Server chalu hai?')
+      setError('Cannot connect to the server. Is it running?')
     } finally {
       setLoading(false)
     }
@@ -60,7 +60,7 @@ export default function AuthScreen() {
 
       const data = await res.json()
       if (!res.ok) {
-        setError(data.error || 'Google sign-in fail hua')
+        setError(data.error || 'Google sign-in failed')
         return
       }
 
@@ -69,7 +69,7 @@ export default function AuthScreen() {
       if (err?.code === 'auth/popup-closed-by-user') {
         setError('')
       } else {
-        setError('Google sign-in nahi ho paya: ' + (err?.message || 'unknown error'))
+        setError('Google sign-in failed: ' + (err?.message || 'unknown error'))
       }
     } finally {
       setLoading(false)
@@ -115,7 +115,7 @@ export default function AuthScreen() {
                 <input
                   className="input w-full text-sm"
                   type="text"
-                  placeholder="Tumhara naam"
+                  placeholder="Your name"
                   value={name}
                   onChange={e => setName(e.target.value)}
                   required
@@ -142,7 +142,7 @@ export default function AuthScreen() {
               <input
                 className="input w-full text-sm"
                 type="password"
-                placeholder={mode === 'register' ? 'Kam se kam 6 characters' : '••••••••'}
+                placeholder={mode === 'register' ? 'At least 6 characters' : '••••••••'}
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 required
@@ -162,7 +162,7 @@ export default function AuthScreen() {
             >
               {loading
                 ? 'Please wait…'
-                : mode === 'login' ? 'Login' : 'Account Banao'}
+                : mode === 'login' ? 'Login' : 'Create Account'}
             </button>
           </form>
 
@@ -191,7 +191,7 @@ export default function AuthScreen() {
         </div>
 
         <p className="text-center text-xs text-gray-600 mt-4">
-          Data sirf tumhare device pe store hota hai
+          Your data is stored only on your device
         </p>
       </div>
     </div>

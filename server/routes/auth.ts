@@ -17,7 +17,7 @@ router.post('/google', async (req: Request, res: Response) => {
   try {
     const { idToken } = req.body
     if (!idToken) {
-      res.status(400).json({ error: 'Google idToken required hai' })
+      res.status(400).json({ error: 'Google idToken is required' })
       return
     }
 
@@ -29,7 +29,7 @@ router.post('/google', async (req: Request, res: Response) => {
     res.json({ token, user })
   } catch (err: any) {
     console.error('[auth/google]', err)
-    res.status(401).json({ error: 'Google sign-in verify nahi hua: ' + err.message })
+    res.status(401).json({ error: 'Google sign-in verification failed: ' + err.message })
   }
 })
 
@@ -40,15 +40,15 @@ router.post('/register', async (req: Request, res: Response) => {
     const { name, email, password } = req.body
 
     if (!name?.trim() || !email?.trim() || !password) {
-      res.status(400).json({ error: 'Name, email aur password required hain' })
+      res.status(400).json({ error: 'Name, email and password are required' })
       return
     }
     if (password.length < 6) {
-      res.status(400).json({ error: 'Password kam se kam 6 characters ka hona chahiye' })
+      res.status(400).json({ error: 'Password must be at least 6 characters' })
       return
     }
     if (await emailExists(email)) {
-      res.status(409).json({ error: 'Yeh email already registered hai' })
+      res.status(409).json({ error: 'This email is already registered' })
       return
     }
 
@@ -71,13 +71,13 @@ router.post('/login', async (req: Request, res: Response) => {
     const { email, password } = req.body
 
     if (!email?.trim() || !password) {
-      res.status(400).json({ error: 'Email aur password required hain' })
+      res.status(400).json({ error: 'Email and password are required' })
       return
     }
 
     const user = await getUserByEmail(email)
     if (!user || !user.passwordHash || !verifyPassword(password, user.passwordHash)) {
-      res.status(401).json({ error: 'Invalid email ya password' })
+      res.status(401).json({ error: 'Invalid email or password' })
       return
     }
 

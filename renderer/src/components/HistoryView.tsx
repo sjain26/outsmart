@@ -91,7 +91,7 @@ export default function HistoryView() {
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {liveQAs?.length === 0 && (
             <div className="text-center text-gray-600 text-sm py-8">
-              Interviewer ke bolne ka intezaar hai…
+              Waiting for the interviewer to speak…
             </div>
           )}
           {(liveQAs || []).map((qa, i) => (
@@ -125,7 +125,7 @@ export default function HistoryView() {
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {loading && <div className="text-gray-500 text-sm">Loading…</div>}
           {(selected.qaPairs || []).length === 0 && !loading && (
-            <div className="text-gray-600 text-sm text-center py-8">Is session mein koi Q&A record nahi hua</div>
+            <div className="text-gray-600 text-sm text-center py-8">No Q&A recorded in this session</div>
           )}
           {(selected.qaPairs || []).map((qa, i) => (
             <QACard key={qa.id ?? i} qa={qa} />
@@ -149,7 +149,7 @@ export default function HistoryView() {
         {sessions.length === 0 && (
           <div className="flex flex-col items-center justify-center h-full gap-3 text-gray-600 py-12">
             <div className="text-4xl">📋</div>
-            <div className="text-sm">Koi session nahi — pehle interview shuru karo</div>
+            <div className="text-sm">No sessions yet — start an interview first</div>
           </div>
         )}
 

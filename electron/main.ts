@@ -69,8 +69,8 @@ function createMainWindow(): BrowserWindow {
     mainWindow.loadFile(path.join(__dirname, '../../renderer/index.html'))
   }
 
-  // Stealth: main window bhi screen capture mein invisible (WDA_MONITOR on Windows)
-  // User apne screen pe dekh sakta hai, lekin Zoom/Meet screen share mein nahi dikhega
+  // Stealth: main window is invisible to screen capture too (WDA_MONITOR on Windows)
+  // The user can see it on their own screen, but it won't appear in Zoom/Meet screen share
   if (process.platform === 'win32') {
     mainWindow.setContentProtection(true)
   }

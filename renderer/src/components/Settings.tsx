@@ -124,7 +124,7 @@ export default function Settings() {
               autoComplete="off"
             />
             <p className="text-xs text-gray-600 mt-1">
-              <span className="text-indigo-400">platform.openai.com</span> · Coding mode ke liye bhi kaam aata hai
+              <span className="text-indigo-400">platform.openai.com</span> · Also used for Coding mode
             </p>
           </div>
 
