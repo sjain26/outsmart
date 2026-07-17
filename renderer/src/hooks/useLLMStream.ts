@@ -1,8 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react'
 import { io, Socket } from 'socket.io-client'
 import { useAppStore } from '../store/useAppStore'
-
-const SERVER_URL = 'http://localhost:3001'
+import { SERVER_URL } from '../api'
 
 // ─── Socket singleton — created with auth token, recreated on login ───────────
 
