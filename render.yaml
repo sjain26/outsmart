@@ -2,18 +2,25 @@ services:
   - type: web
     name: aicracker-backend
     runtime: node
+    plan: free
     buildCommand: npm install --include=dev && npm run build:server
     startCommand: node dist/server/server/index.js
     envVars:
       - key: NODE_ENV
         value: production
+      # Free at https://console.groq.com — default LLM + Whisper provider
       - key: GROQ_API_KEY
+        sync: false
+      # Any random 32+ char strings (set in Render dashboard)
+      - key: JWT_SECRET
         sync: false
       - key: SECRET_KEY
         sync: false
       - key: ENCRYPTION_SALT
         sync: false
+      # Firebase project (data + Google-token verification)
+      - key: FIREBASE_PROJECT_ID
+        value: parakeet-clone
+      # Allow the desktop app / web client to call this API
       - key: ALLOWED_ORIGINS
         value: "*"
-      - key: DB_DIR
-        value: ./data
