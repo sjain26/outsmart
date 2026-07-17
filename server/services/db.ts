@@ -1,9 +1,5 @@
-import {
-  collection, doc, getDoc, getDocs, setDoc, updateDoc, addDoc,
-  query, where, orderBy, limit, serverTimestamp, Timestamp,
-} from 'firebase/firestore'
 import crypto from 'crypto'
-import { db } from './firebase'
+import { adminDb, FieldValue, Timestamp } from './firebaseAdmin'
 import type { UserProfile, Session, QAPair, AIModel, Language, OverlayPosition } from '../../shared/types'
 
 // ─── Encryption (API keys still encrypted before storing in Firestore) ─────────
@@ -47,7 +43,7 @@ function tsToISO(ts: any): string {
   return new Date().toISOString()
 }
 
-// ─── Firestore collection paths ───────────────────────────────────────────────
+// ─── Firestore collection paths (Admin SDK) ────────────────────────────────────
 //
 //  users/{userId}                      — profile + auth
 //  users/{userId}/apiKeys/default      — encrypted provider keys
@@ -55,12 +51,14 @@ function tsToISO(ts: any): string {
 //  users/{userId}/sessions/{sessionId}/qaPairs/{id} — Q&A
 //
 
+const usersCol = () => adminDb.collection('users')
+
 // ─── Auth / User management ───────────────────────────────────────────────────
 
 export async function createUser(name: string, email: string, passwordHash: string): Promise<string> {
   const userId = crypto.randomUUID()
 
-  await setDoc(doc(db, 'users', userId), {
+  await usersCol().doc(userId).set({
     name,
     email: email.toLowerCase().trim(),
     passwordHash,
@@ -71,11 +69,10 @@ export async function createUser(name: string, email: string, passwordHash: stri
     overlayOpacity: 0.85,
     language: 'en',
     credits: 10,
-    createdAt: serverTimestamp(),
+    createdAt: FieldValue.serverTimestamp(),
   })
 
-  // Empty API keys doc
-  await setDoc(doc(db, 'users', userId, 'apiKeys', 'default'), {
+  await usersCol().doc(userId).collection('apiKeys').doc('default').set({
     groqKeyEncrypted: '',
     openaiKeyEncrypted: '',
     anthropicKeyEncrypted: '',
@@ -90,7 +87,7 @@ export async function findOrCreateGoogleUser(name: string, email: string, google
 
   const userId = crypto.randomUUID()
 
-  await setDoc(doc(db, 'users', userId), {
+  await usersCol().doc(userId).set({
     name,
     email: email.toLowerCase().trim(),
     passwordHash: '',          // Google users have no password
@@ -103,10 +100,10 @@ export async function findOrCreateGoogleUser(name: string, email: string, google
     overlayOpacity: 0.85,
     language: 'en',
     credits: 10,
-    createdAt: serverTimestamp(),
+    createdAt: FieldValue.serverTimestamp(),
   })
 
-  await setDoc(doc(db, 'users', userId, 'apiKeys', 'default'), {
+  await usersCol().doc(userId).collection('apiKeys').doc('default').set({
     groqKeyEncrypted: '',
     openaiKeyEncrypted: '',
     anthropicKeyEncrypted: '',
@@ -116,20 +113,18 @@ export async function findOrCreateGoogleUser(name: string, email: string, google
 }
 
 export async function getUserByEmail(email: string): Promise<any> {
-  const q = query(
-    collection(db, 'users'),
-    where('email', '==', email.toLowerCase().trim()),
-    limit(1)
-  )
-  const snap = await getDocs(q)
+  const snap = await usersCol()
+    .where('email', '==', email.toLowerCase().trim())
+    .limit(1)
+    .get()
   if (snap.empty) return null
   const d = snap.docs[0]
   return { id: d.id, ...d.data() }
 }
 
 export async function getUserById(userId: string): Promise<any> {
-  const snap = await getDoc(doc(db, 'users', userId))
-  if (!snap.exists()) return null
+  const snap = await usersCol().doc(userId).get()
+  if (!snap.exists) return null
   const d = snap.data()!
   return {
     id: snap.id,
@@ -141,20 +136,18 @@ export async function getUserById(userId: string): Promise<any> {
 }
 
 export async function emailExists(email: string): Promise<boolean> {
-  const q = query(
-    collection(db, 'users'),
-    where('email', '==', email.toLowerCase().trim()),
-    limit(1)
-  )
-  const snap = await getDocs(q)
+  const snap = await usersCol()
+    .where('email', '==', email.toLowerCase().trim())
+    .limit(1)
+    .get()
   return !snap.empty
 }
 
 // ─── User Profile ─────────────────────────────────────────────────────────────
 
 export async function getProfile(userId: string): Promise<UserProfile> {
-  const snap = await getDoc(doc(db, 'users', userId))
-  if (!snap.exists()) throw new Error('User not found')
+  const snap = await usersCol().doc(userId).get()
+  if (!snap.exists) throw new Error('User not found')
   const d = snap.data()!
   return {
     id: snap.id,
@@ -185,26 +178,26 @@ export async function updateProfile(
   if (profile.language !== undefined)        data.language = profile.language
   if (profile.credits !== undefined)         data.credits = profile.credits
   if (Object.keys(data).length === 0) return
-  await updateDoc(doc(db, 'users', userId), data)
+  await usersCol().doc(userId).update(data)
 }
 
 export async function decrementCredits(userId: string): Promise<number> {
-  const snap = await getDoc(doc(db, 'users', userId))
+  const snap = await usersCol().doc(userId).get()
   const current = snap.data()?.credits ?? 0
   const next = Math.max(0, current - 1)
-  await updateDoc(doc(db, 'users', userId), { credits: next })
+  await usersCol().doc(userId).update({ credits: next })
   return next
 }
 
 // ─── API Keys ─────────────────────────────────────────────────────────────────
 
 export async function getApiKeys(userId: string): Promise<{ groqKey: string; openaiKey: string; anthropicKey: string }> {
-  const snap = await getDoc(doc(db, 'users', userId, 'apiKeys', 'default'))
-  if (!snap.exists()) return { groqKey: '', openaiKey: '', anthropicKey: '' }
+  const snap = await usersCol().doc(userId).collection('apiKeys').doc('default').get()
+  if (!snap.exists) return { groqKey: '', openaiKey: '', anthropicKey: '' }
   const d = snap.data()!
   return {
-    groqKey:     d.groqKeyEncrypted     ? decrypt(d.groqKeyEncrypted)     : '',
-    openaiKey:   d.openaiKeyEncrypted   ? decrypt(d.openaiKeyEncrypted)   : '',
+    groqKey:      d.groqKeyEncrypted      ? decrypt(d.groqKeyEncrypted)      : '',
+    openaiKey:    d.openaiKeyEncrypted    ? decrypt(d.openaiKeyEncrypted)    : '',
     anthropicKey: d.anthropicKeyEncrypted ? decrypt(d.anthropicKeyEncrypted) : '',
   }
 }
@@ -218,14 +211,14 @@ export async function saveApiKeys(
   if (keys.openaiKey !== undefined)    data.openaiKeyEncrypted    = encrypt(keys.openaiKey)
   if (keys.anthropicKey !== undefined) data.anthropicKeyEncrypted = encrypt(keys.anthropicKey)
   if (Object.keys(data).length === 0) return
-  await setDoc(doc(db, 'users', userId, 'apiKeys', 'default'), data, { merge: true })
+  await usersCol().doc(userId).collection('apiKeys').doc('default').set(data, { merge: true })
 }
 
 // ─── Sessions ─────────────────────────────────────────────────────────────────
 
 export async function createSession(userId: string, jobTitle?: string, company?: string): Promise<string> {
-  const ref = await addDoc(collection(db, 'users', userId, 'sessions'), {
-    startedAt: serverTimestamp(),
+  const ref = await usersCol().doc(userId).collection('sessions').add({
+    startedAt: FieldValue.serverTimestamp(),
     endedAt: null,
     jobTitle: jobTitle || null,
     company: company || null,
@@ -235,26 +228,26 @@ export async function createSession(userId: string, jobTitle?: string, company?:
 }
 
 export async function endSession(userId: string, sessionId: string): Promise<void> {
-  const docRef = doc(db, 'users', userId, 'sessions', sessionId)
-  const snap = await getDoc(docRef)
-  if (!snap.exists()) return
+  const docRef = usersCol().doc(userId).collection('sessions').doc(sessionId)
+  const snap = await docRef.get()
+  if (!snap.exists) return
 
   const startedAt = snap.data()!.startedAt?.toDate?.() || new Date()
   const durationSeconds = Math.floor((Date.now() - startedAt.getTime()) / 1000)
 
-  await updateDoc(docRef, {
-    endedAt: serverTimestamp(),
+  await docRef.update({
+    endedAt: FieldValue.serverTimestamp(),
     durationSeconds,
   })
 }
 
 export async function getSessions(userId: string): Promise<Session[]> {
-  const q = query(
-    collection(db, 'users', userId, 'sessions'),
-    orderBy('startedAt', 'desc'),
-    limit(50)
-  )
-  const snap = await getDocs(q)
+  const snap = await usersCol()
+    .doc(userId)
+    .collection('sessions')
+    .orderBy('startedAt', 'desc')
+    .limit(50)
+    .get()
   return snap.docs.map(d => {
     const data = d.data()
     return {
@@ -269,14 +262,12 @@ export async function getSessions(userId: string): Promise<Session[]> {
 }
 
 export async function getSessionById(userId: string, sessionId: string): Promise<Session | null> {
-  const sessionRef = doc(db, 'users', userId, 'sessions', sessionId)
-  const sessionSnap = await getDoc(sessionRef)
-  if (!sessionSnap.exists()) return null
+  const sessionRef = usersCol().doc(userId).collection('sessions').doc(sessionId)
+  const sessionSnap = await sessionRef.get()
+  if (!sessionSnap.exists) return null
 
   const d = sessionSnap.data()!
-  const qSnap = await getDocs(
-    query(collection(db, 'users', userId, 'sessions', sessionId, 'qaPairs'), orderBy('timestamp', 'asc'))
-  )
+  const qSnap = await sessionRef.collection('qaPairs').orderBy('timestamp', 'asc').get()
 
   return {
     id: sessionSnap.id,
@@ -306,15 +297,17 @@ export async function saveQAPair(
   userId: string,
   pair: Omit<QAPair, 'id' | 'timestamp'>
 ): Promise<string> {
-  const ref = await addDoc(
-    collection(db, 'users', userId, 'sessions', pair.sessionId, 'qaPairs'),
-    {
+  const ref = await usersCol()
+    .doc(userId)
+    .collection('sessions')
+    .doc(pair.sessionId)
+    .collection('qaPairs')
+    .add({
       question: pair.question,
       answer: pair.answer,
       modelUsed: pair.modelUsed,
       latencyMs: pair.latencyMs,
-      timestamp: serverTimestamp(),
-    }
-  )
+      timestamp: FieldValue.serverTimestamp(),
+    })
   return ref.id
 }

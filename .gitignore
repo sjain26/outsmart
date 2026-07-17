@@ -6,3 +6,8 @@ data/
 *.log
 .DS_Store
 Thumbs.db
+
+# Firebase service account — SECRET, never commit
+serviceAccountKey.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
