@@ -52,7 +52,7 @@ function createMainWindow(): BrowserWindow {
     height: 640,
     minWidth: 360,
     minHeight: 500,
-    title: 'AIcracker',
+    title: 'Outsmart',
     backgroundColor: '#0f0f14',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

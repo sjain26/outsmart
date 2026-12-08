@@ -52,9 +52,9 @@ export default function Dashboard() {
       <header className="flex items-center justify-between px-4 py-3 border-b border-gray-800 bg-gray-950/80 backdrop-blur shrink-0">
         <div className="flex items-center gap-2">
           <div className="w-6 h-6 rounded bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-xs font-bold">
-            A
+            O
           </div>
-          <span className="text-sm font-semibold text-gray-200">AIcracker</span>
+          <span className="text-sm font-semibold text-gray-200">Outsmart</span>
           {currentUser && (
             <span className="text-xs text-gray-600 hidden sm:inline">{currentUser.name}</span>
           )}

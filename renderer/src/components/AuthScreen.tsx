@@ -83,9 +83,9 @@ export default function AuthScreen() {
         {/* Logo */}
         <div className="flex flex-col items-center mb-8">
           <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-xl font-bold mb-3">
-            A
+            O
           </div>
-          <h1 className="text-xl font-bold text-gray-100">AIcracker</h1>
+          <h1 className="text-xl font-bold text-gray-100">Outsmart</h1>
           <p className="text-sm text-gray-500 mt-0.5">AI Interview Copilot</p>
         </div>
 

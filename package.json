@@ -1,9 +1,9 @@
 
 
 {
-  "name": "aicracker",
+  "name": "outsmart",
   "version": "1.0.1",
-  "description": "AIcracker — AI-powered real-time interview assistant",
+  "description": "Outsmart — AI-powered real-time interview assistant",
   "author": "sjain26",
   "main": "dist/electron/electron/main.js",
   "scripts": {

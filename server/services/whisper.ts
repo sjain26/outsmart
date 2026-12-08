@@ -48,7 +48,7 @@ export async function transcribeAudio(
   else if (mimeType.includes('ogg')) ext = '.ogg'
   else if (mimeType.includes('mp3')) ext = '.mp3'
 
-  const tmpPath = path.join(os.tmpdir(), `aicracker-${Date.now()}${ext}`)
+  const tmpPath = path.join(os.tmpdir(), `outsmart-${Date.now()}${ext}`)
   fs.writeFileSync(tmpPath, audioBuffer)
 
   console.log(`[whisper] transcribing ${(audioBuffer.length / 1024).toFixed(1)}KB ${ext} (lang: ${language})`)

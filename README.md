@@ -1,4 +1,4 @@
-# AIcracker
+# Outsmart
 
 AI-powered real-time interview assistant — captures speech, transcribes with Whisper, and streams GPT-4o / Claude answers into a stealth overlay invisible to screen-share.
 
