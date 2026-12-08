@@ -191,7 +191,7 @@ export default function AuthScreen() {
         </div>
 
         <p className="text-center text-xs text-gray-600 mt-4">
-          Your data is stored only on your device
+          Your profile, resume and session history are saved to your account in the cloud
         </p>
       </div>
     </div>
