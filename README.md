@@ -66,7 +66,7 @@ This starts three processes concurrently:
 
 ## API Keys
 
-Keys are stored **encrypted** in SQLite using AES-256-GCM, keyed from your machine ID.
+Keys saved in the app are stored in Firebase Firestore, **encrypted** with AES-256-GCM. The encryption key is derived on the server from `SECRET_KEY` and `ENCRYPTION_SALT`.
 
 You can set them via:
 - **UI**: Settings tab → API Keys section
@@ -82,8 +82,8 @@ You can set them via:
 | 💬 AI Answers | Streaming GPT-4o or Claude Sonnet responses |
 | 👻 Stealth Overlay | Transparent always-on-top window excluded from macOS screen capture |
 | 📷 Coding Mode | Screenshot + GPT-4o Vision → full solution with complexity |
-| 📊 Session History | SQLite-backed Q&A history with export |
-| 🔐 Encrypted Keys | AES-256-GCM encryption tied to machine ID |
+| 📊 Session History | Q&A history saved in Firestore, with export |
+| 🔐 Encrypted Keys | AES-256-GCM encryption using server-side secrets |
 | 🌐 Multi-language | English, Hindi, Spanish, French, German, Japanese |
 
 ---
@@ -123,12 +123,12 @@ The overlay uses `type: 'toolbar'` + `setAlwaysOnTop(true, 'screen-saver')` whic
 
 ## Database Schema
 
-SQLite at `data/interview-copilot.db`:
+Firebase Firestore:
 
-- `users` — profile, resume, JD, preferences
-- `sessions` — interview sessions with timestamps
-- `qa_pairs` — questions + AI answers per session
-- `api_keys` — encrypted OpenAI + Anthropic keys
+- `users/{userId}` — profile, login details, resume, JD, preferences
+- `users/{userId}/apiKeys/default` — encrypted Groq, OpenAI + Anthropic keys
+- `users/{userId}/sessions/{sessionId}` — interview sessions with timestamps
+- `users/{userId}/sessions/{sessionId}/qaPairs/{id}` — questions + AI answers per session
 
 ---
 
@@ -140,4 +140,5 @@ SQLite at `data/interview-copilot.db`:
 | `ANTHROPIC_API_KEY` | — | Required for Claude mode |
 | `PORT` | `3001` | Express server port |
 | `NODE_ENV` | `development` | Controls dev vs prod paths |
-| `ENCRYPTION_SALT` | `interview-copilot-salt-32chars!!` | Change before shipping! |
+| `SECRET_KEY` | public default in code | Encrypts saved API keys. Always set your own in production |
+| `ENCRYPTION_SALT` | public default in code | Used with `SECRET_KEY`. Always set your own in production |

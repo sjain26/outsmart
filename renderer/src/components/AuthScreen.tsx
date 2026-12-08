@@ -169,7 +169,7 @@ export default function AuthScreen() {
           {/* Divider */}
           <div className="flex items-center gap-3 my-5">
             <div className="flex-1 h-px bg-gray-800" />
-            <span className="text-xs text-gray-600">ya</span>
+            <span className="text-xs text-gray-600">or</span>
             <div className="flex-1 h-px bg-gray-800" />
           </div>
 
